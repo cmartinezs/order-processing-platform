@@ -39,7 +39,8 @@ flowchart LR
     A -->|ADC: identidad runtime| DB[Cloud SQL]
     W -->|ADC: identidad runtime| DB
     W -->|ADC: IAM Publisher| P
-    W -->|Solo Payment Worker| SM[Secret Manager]
+    A -->|Clave HMAC propia| SM[Secret Manager]
+    W -->|Secretos por servicio| SM
 ```
 
 OAuth2 protege la API y su autorización de negocio; IAM protege los recursos y las invocaciones entre workloads. Cada despliegue dispone de su propia cuenta de servicio con mínimo privilegio. Las credenciales de runtime se obtienen mediante ADC; GitHub Actions utiliza WIF si se adopta esa alternativa a Cloud Build. No se almacenan claves JSON de cuentas de servicio en imágenes ni entornos.
@@ -59,7 +60,7 @@ flowchart TB
     WORK -->|HTTPS egress controlado| EXT[Proveedor externo]
 ```
 
-Cloud SQL permanece en red privada, con conectividad VPC y Java Connector con autenticación IAM. Secret Manager conserva únicamente los secretos de aplicación que no pueden reemplazarse por identidad administrada, como credenciales del proveedor externo. La remediación incluye detectar claves existentes, migrar a identidad administrada, verificar acceso, revocar y auditar las claves antiguas.
+Cloud SQL permanece en red privada, con conectividad VPC y Java Connector con autenticación IAM. Secret Manager conserva únicamente los secretos de aplicación que no pueden reemplazarse por identidad administrada, como credenciales del proveedor externo y la clave HMAC de idempotencia de Order API, con acceso limitado a su identidad y rotación compatible con registros vigentes. Payment Worker permanece privado: consulta al proveedor mediante polling; los webhooks se consideran una extensión opcional con adaptador aislado. La remediación incluye detectar claves existentes, migrar a identidad administrada, verificar acceso, revocar y auditar las claves antiguas.
 
 ### Cadena de entrega
 

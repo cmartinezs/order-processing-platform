@@ -23,6 +23,8 @@ Priorizaría los escenarios asociados a los incidentes descritos en el enunciado
 | T15 | Token válido sin ownership o scope requerido; push sin identidad autorizada | Rechazo 401/403/404 según política y recurso; cero efectos no autorizados. | Seguridad |
 | T16 | Resultados duplicados, tardíos o correspondientes a operación anterior | No se confirma ni cancela una orden con evidencia incorrecta; discrepancia auditada. | Integración Saga |
 | T17 | Failover/reinicio de PostgreSQL durante operaciones concurrentes | No hay efectos parciales; recuperación mediante reintentos idempotentes, backlog medido. | Resiliencia GCP |
+| T18 | Dos solicitudes de restitución del mismo compromiso, con autorización válida | Un movimiento durable, `on_hand` aumenta una vez, `reserved` no cambia; Order registra evidencia. Sin autorización o con despacho confirmado no hay restitución. | Integración PG + seguridad |
+| T19 | Rotar clave HMAC durante la ventana de reintentos | Un replay con clave de idempotencia previa devuelve la respuesta original en todas las revisiones; clave criptográfica faltante no genera otra orden. | REST + PG |
 
 ## Escenarios de mayor riesgo: criterios detallados
 

@@ -70,7 +70,7 @@ sequenceDiagram
     end
 ```
 
-Si vence el lease de una operación `IN_FLIGHT`, se recupera como incierta y se consulta al proveedor; no se presume que el cobro nunca salió. Las actualizaciones del ejecutor comprueban `claim_token` y estado actual. Webhooks autenticados y reconciliaciones concurrentes usan control de versión o bloqueo de fila y no permiten regresiones de un resultado definitivo a pendiente. Una respuesta contradictoria abre un caso de revisión, no una sobrescritura silenciosa.
+Si vence el lease de una operación `IN_FLIGHT`, se recupera como incierta y se consulta al proveedor; no se presume que el cobro nunca salió. Las actualizaciones del ejecutor comprueban `claim_token` y estado actual. La consulta periódica (polling) al proveedor es el mecanismo inicial de reconciliación. Sus resultados concurrentes usan control de versión o bloqueo de fila y no permiten regresiones de un resultado definitivo a pendiente. Una respuesta contradictoria abre un caso de revisión, no una sobrescritura silenciosa.
 
 ## Compensaciones y límites
 
@@ -85,3 +85,11 @@ La Saga pasa a `CANCELLED` solamente cuando está confirmado que no existe un co
 Una compensación no es un rollback físico de todas las bases de datos. Es una nueva operación de negocio, con su propia identidad, posibles fallos, evidencias e invariantes. El proveedor de pagos determina cuándo un reembolso es definitivo; una solicitud aceptada pero todavía pendiente no equivale a devolución completada.
 
 La expiración de reservas debe acordarse con negocio y proveedor. Un límite de espera operacional (por ejemplo 15 minutos para escalar un pago incierto) no autoriza por sí solo la liberación ni un nuevo cobro. Si la garantía de idempotencia externa no está disponible, la resolución de una operación incierta requiere intervención antes de ejecutar otro efecto financiero.
+
+## Frontera de integración con el proveedor
+
+La versión inicial no requiere webhooks: Payment Worker permanece privado y consulta operaciones pendientes mediante su API saliente y Cloud Scheduler. Se limita la frecuencia de consultas y se aplica backoff; una operación sin respuesta concluyente se escala a revisión manual. Si posteriormente se necesitan callbacks, desplegaría un adaptador HTTP separado detrás del balanceador, con ingress restringido al balanceador, validación de firma sobre el cuerpo original, ventana temporal y deduplicación del identificador del proveedor. El adaptador persiste la recepción durable y solo entonces responde exitosamente; el worker privado la procesa de forma idempotente. El endpoint público no tendrá rutas de procesamiento interno ni acceso general a secretos o datos de pagos. La reconciliación por consulta seguirá disponible.
+
+## Restitución excepcional de stock comprometido
+
+`ReleaseInventory` únicamente revierte una reserva activa. Si se confirma un compromiso y la orden no puede completarse, se mantiene `MANUAL_REVIEW` (o `COMPENSATING` mientras haya operaciones pendientes). Antes de restituir, un operador autorizado comprueba que las unidades no hayan sido despachadas y que exista una obligación de cancelación verificada; si ya fueron despachadas, se gestiona una devolución bajo otro proceso de negocio. La restitución se define como operación administrativa fuera de los topics v1: Inventory ejecuta el movimiento local descrito en [3.3](03-consumer-idempotency.md). Order verifica el resultado durable mediante un procedimiento administrativo autorizado entre contextos, no mediante escritura directa en su base de datos. El historial de Order conserva la referencia al movimiento; la proyección puede utilizar `RESTORED` para representar restitución excepcional, sin alterar la semántica de `RELEASED`. Solo se permite `CANCELLED` cuando la restitución y el resultado financiero neto se han confirmado. No se amplía AsyncAPI v1 para automatizar esta excepción.

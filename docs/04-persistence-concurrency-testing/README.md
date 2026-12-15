@@ -129,4 +129,4 @@ flowchart BT
 | Pago rechazado después de reservar | Liberación confirmada antes de cancelar |
 | Cambio incompatible de contrato | Pipeline bloquea el cambio |
 
-El [catálogo de pruebas](09-critical-test-scenarios.md) desarrolla 17 escenarios con criterios de aceptación. Las pruebas sobre PostgreSQL real verifican restricciones, locks y semántica transaccional que una base en memoria podría no reproducir. Estos son diseños de pruebas, no resultados ejecutados.
+El [catálogo de pruebas](09-critical-test-scenarios.md) desarrolla 19 escenarios con criterios de aceptación. Las pruebas sobre PostgreSQL real verifican restricciones, locks y semántica transaccional que una base en memoria podría no reproducir. Estos son diseños de pruebas, no resultados ejecutados.

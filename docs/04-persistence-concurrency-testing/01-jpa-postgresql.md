@@ -9,8 +9,8 @@ Implementaría el adaptador de persistencia con Spring Data JPA para el ciclo de
 | Base lógica | Tablas de negocio | Tablas de soporte |
 | --- | --- | --- |
 | Orders | orders, order_items, order_sagas, saga_steps, order_status_history | idempotency_records, inbox_events, outbox_events |
-| Inventory | inventory_stock, inventory_reservations, reservation_lines | inbox_events, outbox_events |
-| Payments | payments, payment_operations | inbox_events, outbox_events, webhook_receipts |
+| Inventory | inventory_stock, inventory_reservations, reservation_lines, inventory_movements (restitución excepcional) | inbox_events, outbox_events |
+| Payments | payments, payment_operations | inbox_events, outbox_events (webhook_receipts solo si se habilita el adaptador opcional) |
 | Notifications | notifications, delivery_attempts | inbox_events, outbox_events cuando se emitan resultados |
 
 Order API y Order Worker comparten la base Orders porque son dos unidades de despliegue del mismo bounded context. No compartiría entidades JPA, tablas ni repositorios entre contextos distintos. Los identificadores externos se conservan como referencias, sin claves foráneas entre bases.

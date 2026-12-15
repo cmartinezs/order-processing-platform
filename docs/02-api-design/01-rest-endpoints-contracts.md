@@ -85,7 +85,7 @@ Cache-Control: no-store
 }
 ```
 
-Order API lee exclusivamente sus datos locales. `CONFIRMED` exige pago exitoso e inventario comprometido, conforme a las invariantes del [modelo de dominio](../01-architecture/02-ddd-bounded-contexts.md). El estado puede encontrarse temporalmente desactualizado respecto de los servicios externos por consistencia eventual. Un pago incierto o una compensación en curso se representa mediante estados explícitos; el cliente no debe interpretar un estado pendiente como rechazo.
+Order API lee exclusivamente sus datos locales. `CONFIRMED` exige pago exitoso e inventario comprometido, conforme a las invariantes del [modelo de dominio](../01-architecture/02-ddd-bounded-contexts.md). El estado puede encontrarse temporalmente desactualizado respecto de los servicios externos por consistencia eventual. Un pago incierto o una compensación en curso se representa mediante estados explícitos; el cliente no debe interpretar un estado pendiente como rechazo. `inventoryStatus` admite `RESTORED` para la restitución administrativa excepcional del stock comprometido, diferenciada de `RELEASED` para reservas activas liberadas.
 
 La consulta filtra por identificador de orden y propietario. Una orden ajena se trata como no encontrada. No se devuelven referencias sensibles de pago.
 

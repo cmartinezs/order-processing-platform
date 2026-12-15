@@ -69,7 +69,7 @@ Los parámetros deben vincularse mediante el cliente SQL autorizado. Estos ejemp
 | Orden persistida, Outbox pendiente antiguo | Verificar worker, CPU, leases, permisos de publicación, cuotas y broker. Recuperar publicador sin generar nueva orden. |
 | Outbox publicado, consumidor sin registro Inbox | Verificar suscripción, autenticación push, backlog y DLQ; comprobar destino y contrato antes de replay. |
 | Inbox procesado, reserva repetida | Incidente de integridad: detener la operación afectada, verificar restricciones y reconciliar existencias. No borrar Inbox. |
-| `PAYMENT_UNKNOWN` | Consultar referencia idempotente en proveedor, validar webhooks y reconciliar. No generar otro cobro. |
+| `PAYMENT_UNKNOWN` | Consultar referencia idempotente en proveedor, reconciliar mediante consulta; si se habilitan callbacks, verificar también sus evidencias. No generar otro cobro. |
 | `PENDING_STOCK_COMMIT` | Verificar reserva y operación `commit`; no confirmar sin evidencia de compromiso. |
 | `COMPENSATING` prolongado | Identificar acción pendiente y recuperar con la misma identidad. No marcar cancelada mientras exista efecto neto pendiente. |
 | Latencia generalizada | Correlacionar espera de Hikari, locks, CPU, retries y proveedor; reducir admisión antes de aumentar instancias. |

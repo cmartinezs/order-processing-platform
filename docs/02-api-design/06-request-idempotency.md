@@ -45,7 +45,7 @@ ALTER TABLE orders
     UNIQUE (customer_id, client_order_reference);
 ```
 
-El fingerprint se calcula sobre un comando normalizado: referencia comercial, SKU ordenados de manera determinista, cantidades, moneda y referencia de pago. Se rechazan SKU repetidos para evitar interpretaciones ambiguas. No se incluye el token de autenticación, ni valores volátiles del catálogo, ni fechas generadas por el servidor. Usaría HMAC-SHA-256 con clave protegida y versión de algoritmo para evitar persistir datos sensibles del request y permitir rotación durante la retención. El material de verificación anterior debe conservarse mientras existan registros que lo utilicen.
+El fingerprint se calcula sobre un comando normalizado: referencia comercial, SKU ordenados de manera determinista, cantidades, moneda y referencia de pago. Se rechazan SKU repetidos para evitar interpretaciones ambiguas. No se incluye el token de autenticación, ni valores volátiles del catálogo, ni fechas generadas por el servidor. Usaría HMAC-SHA-256 con clave protegida y versión de material criptográfico (incluyendo el algoritmo) para evitar persistir datos sensibles del request y permitir rotación durante la retención. `hash_version` identifica esa versión; ante un replay se recalcula el fingerprint con la clave original. Véase [rotación y permisos](../05-security-deployment-observability/04-secret-manager.md). El material de verificación anterior debe conservarse mientras existan registros que lo utilicen.
 
 ## Algoritmo transaccional
 

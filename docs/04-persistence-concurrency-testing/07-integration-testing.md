@@ -72,7 +72,7 @@ Para probar stock, dos transacciones independientes competirán por la última u
 ## Integración distribuida y fallos
 
 - Emulador Pub/Sub para serialización, publicación y consumo local; verificar IAM, push autenticado, DLQ y políticas reales de entrega en un proyecto GCP de pruebas, porque el emulador no cubre todas las garantías administradas.
-- WireMock o proveedor sandbox para simular cobro exitoso con respuesta perdida, rechazo definitivo, timeout y webhook duplicado. El simulador mantendrá un ledger por clave idempotente para comprobar cobros netos.
+- WireMock o proveedor sandbox para simular cobro exitoso con respuesta perdida, rechazo definitivo, timeout y resultados de consulta repetidos o contradictorios. Si se habilita el adaptador opcional, añadir pruebas de firma, replay y webhook duplicado. El simulador mantendrá un ledger por clave idempotente para comprobar cobros netos.
 - Fault injection para caída tras publicar y antes de marcar Outbox, y caída tras ejecutar un cobro y antes de persistir el resultado.
 - Pruebas de migraciones desde la versión anterior y restauración en un entorno aislado.
 

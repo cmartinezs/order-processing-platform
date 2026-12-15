@@ -244,7 +244,7 @@ components:
             Consumers must not interpret an unknown state as success or rejection.
         inventoryStatus:
           type: string
-          description: Known values include PENDING, RESERVED, REJECTED, COMMITTED, RELEASED.
+          description: Known values include PENDING, RESERVED, REJECTED, COMMITTED, RELEASED, RESTORED (exceptional authorized restoration of committed inventory).
         paymentStatus:
           type: string
           description: Known values include NOT_STARTED, PENDING, UNKNOWN, SUCCEEDED, FAILED, REFUNDED.

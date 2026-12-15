@@ -13,7 +13,8 @@ flowchart LR
     A -->|ADC: identidad runtime| DB[Cloud SQL]
     W -->|ADC: identidad runtime| DB
     W -->|ADC: IAM Publisher| P
-    W -->|Solo Payment Worker| SM[Secret Manager]
+    A -->|Clave HMAC propia| SM[Secret Manager]
+    W -->|Secretos por servicio| SM
 ```
 
 La API pública tendrá ingress `internal-and-cloud-load-balancing`, con invocación HTTP pública habilitada en Cloud Run para recibir el token del cliente sin exigir un token Google. El balanceador será su única entrada desde Internet. Spring Security exigirá access token, audience, issuer, scopes y propiedad de la orden, conforme a [2.4](../02-api-design/04-oauth2-oidc.md). No expondré Actuator ni rutas de procesamiento internas en el balanceador.
@@ -23,6 +24,7 @@ Los workers utilizarán ingress `internal`, invocación IAM obligatoria y cuenta
 | Principal | Recurso | Permiso inicial |
 | --- | --- | --- |
 | Order API runtime | Cloud SQL | `roles/cloudsql.client`, `roles/cloudsql.instanceUser` |
+| Order API runtime | Secreto de fingerprint HMAC de idempotencia | `roles/secretmanager.secretAccessor` únicamente sobre ese secreto y sus versiones habilitadas |
 | Order Worker runtime | Topics de órdenes, comandos de inventario y pagos | `roles/pubsub.publisher` sobre cada topic autorizado |
 | Inventory Worker runtime | `inventory.events.v1` | `roles/pubsub.publisher` |
 | Payment Worker runtime | `payments.events.v1` y secretos propios | Publisher y `roles/secretmanager.secretAccessor` sobre secretos específicos |

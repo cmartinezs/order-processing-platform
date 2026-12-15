@@ -2,7 +2,7 @@
 
 [Volver a la actividad](README.md)
 
-Secret Manager almacenará las credenciales que no puedan reemplazarse por IAM, por ejemplo, API key del proveedor de pagos y secreto de verificación de webhooks. No almacenará claves privadas de cuentas de servicio. Los tokens de pago recibidos de clientes se tratarán como datos sensibles del dominio, no como secretos estáticos de configuración.
+Secret Manager almacenará las credenciales que no puedan reemplazarse por IAM, por ejemplo, API key del proveedor de pagos, clave HMAC de idempotencia de Order API y, únicamente si se habilita el adaptador opcional de webhooks, su secreto de verificación. No almacenará claves privadas de cuentas de servicio. Los tokens de pago recibidos de clientes se tratarán como datos sensibles del dominio, no como secretos estáticos de configuración.
 
 Elegiría integración nativa Cloud Run: inyectar versiones explícitas como variables de entorno y resolverlas mediante Spring Boot. Esto evita introducir una dependencia de configuración remota adicional y permite reproducir la revisión desplegada.
 
@@ -10,7 +10,7 @@ Elegiría integración nativa Cloud Run: inyectar versiones explícitas como var
 # Fragmento de despliegue del Payment Worker; no contiene valores secretos.
 gcloud run services update payment-worker \
   --region="$REGION" \
-  --update-secrets=PAYMENT_API_KEY=payment-provider-key:3,PAYMENT_WEBHOOK_SECRET=payment-webhook-secret:2
+  --update-secrets=PAYMENT_API_KEY=payment-provider-key:3
 ```
 
 ```yaml
@@ -18,7 +18,6 @@ payment:
   provider:
     base-url: ${PAYMENT_PROVIDER_URL}
     api-key: ${PAYMENT_API_KEY}
-    webhook-secret: ${PAYMENT_WEBHOOK_SECRET}
 ```
 
 ```java
@@ -27,7 +26,6 @@ payment:
 public class PaymentProviderProperties {
     @NotNull private URI baseUrl;
     @NotBlank private String apiKey;
-    @NotBlank private String webhookSecret;
     // Getters y setters omitidos. No incluir secretos en toString().
 }
 ```
@@ -45,3 +43,9 @@ Para secretos montados como volumen, una rotación solo es efectiva si la aplica
 No incluiría headers Authorization, tokens, secretos, PAN ni payloads sensibles en logs. Deshabilitaría endpoints Actuator `env` y `configprops` expuestos; evitaría secretos como argumentos de comandos, Docker ARG o archivos de CI.
 
 Referencia: [Secret Manager con Cloud Run](https://docs.cloud.google.com/run/docs/configuring/services/secrets).
+
+## Clave de fingerprint de Order API
+
+La cuenta de servicio de Order API tendrá acceso exclusivamente al secreto `order-idempotency-hmac` (no a secretos de Payment). Una versión nueva de la clave se registra en la configuración junto con su identificador de versión; los registros `hash_version` se verifican con el material asociado a la versión que los originó, incluso durante un despliegue canary. Antes de activar la nueva versión de escritura, todas las revisiones capaces de recibir tráfico deben poder verificar ambas versiones. Mantendría disponibles las claves anteriores durante toda la ventana de idempotencia, incluyendo el margen de rollback. Si una clave no está disponible, se rechaza temporalmente la solicitud sin crear otra orden. Se retiran versiones antiguas solo después de comprobar que ya no hay registros vigentes asociados. La clave y los fingerprints no se exponen en logs. Los permisos se asignan al secreto específico; no al proyecto completo.
+
+En v1, Payment utiliza polling y no necesita `PAYMENT_WEBHOOK_SECRET`. Si se incorpora el adaptador de callbacks, su identidad dedicada recibirá permiso de lectura exclusivamente sobre ese secreto de verificación.

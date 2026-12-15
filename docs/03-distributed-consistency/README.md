@@ -138,7 +138,7 @@ La confirmación comercial exige dos evidencias: pago exitoso e inventario compr
 | Inventario insuficiente | Cancelar sin cobrar |
 | Pago rechazado definitivamente | Liberar reserva y esperar confirmación antes de cancelar |
 | Pago de resultado desconocido | Mantener reserva, reconciliar con la misma identidad y escalar si vence el deadline |
-| Pago exitoso, compromiso de inventario imposible | Reconciliar; reembolsar y liberar o compensar el inventario según efectos comprobados |
+| Pago exitoso, compromiso de inventario imposible | Reconciliar; reembolsar y liberar reserva activa. Si hubo compromiso, restitución administrativa autorizada fuera de la Saga v1 |
 | Notificación fallida | Recuperar independientemente; no revertir la orden |
 
 ```mermaid
@@ -174,3 +174,5 @@ La llamada financiera ocurre fuera de una transacción SQL. El timeout no prueba
 | Correlación | `orderId`, `eventId`, `operationId`, `causationId` y contexto de traza |
 
 Los reintentos de broker, cliente HTTP y Saga se coordinan para evitar amplificación. Las operaciones pendientes y compensaciones vencidas deben quedar visibles mediante métricas, alertas e historial durable.
+
+La reconciliación inicial del proveedor se realiza mediante polling desde Payment Worker privado. Los callbacks externos son una extensión opcional. Si el stock ya fue comprometido, `ReleaseInventory` no es aplicable; la restitución excepcional tiene identidad, autorización, evidencia y controles de concurrencia propios, según [Saga y compensaciones](06-saga-compensation.md).

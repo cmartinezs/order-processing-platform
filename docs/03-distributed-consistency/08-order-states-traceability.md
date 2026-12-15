@@ -4,7 +4,7 @@
 
 ## Máquina de estados
 
-Mantengo los estados públicos establecidos en el [contrato OpenAPI](../../contracts/openapi/order-api-v1.yaml). El estado de la orden representa el resultado coordinado de negocio, mientras que los estados de inventario y pago reflejan la última evidencia válida de cada contexto.
+Mantengo los estados públicos establecidos en el [contrato OpenAPI](../../contracts/openapi/order-api-v1.yaml). El estado de la orden representa el resultado coordinado de negocio, mientras que los estados de inventario y pago reflejan la última evidencia válida de cada contexto. `RESTORED` representa una restitución excepcional de stock previamente comprometido, respaldada por un movimiento administrativo durable; no es equivalente a `RELEASED`.
 
 ```mermaid
 stateDiagram-v2
@@ -69,7 +69,7 @@ El resultado se persiste junto al historial y al evento Outbox en la misma trans
 ```sql
 CREATE TABLE order_status_history (
     transition_id UUID PRIMARY KEY,
-    order_id UUID NOT NULL REFERENCES orders(order_id),
+    order_id UUID NOT NULL REFERENCES orders(id),
     order_version BIGINT NOT NULL,
     previous_status TEXT,
     new_status TEXT NOT NULL,

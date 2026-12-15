@@ -76,3 +76,5 @@ flowchart LR
 Los procesos de publicación y reconciliación forman parte de los servicios que poseen los datos correspondientes. Si se separan físicamente como workers, mantienen los mismos límites de dominio y permisos explícitos.
 
 El diagrama representa la arquitectura objetivo. La transición desde el monolito se realiza mediante la [estrategia de extracción progresiva](01-service-decomposition.md), sin coexistencia de escritores sobre los mismos datos.
+
+La flecha saliente hacia el proveedor incluye la consulta de transacciones para reconciliación periódica. No existe un endpoint público de Payment en v1. Un futuro webhook requerirá una unidad de ingreso separada con verificación de autenticidad y recepción durable, tal como se describe en [Saga y compensaciones](../03-distributed-consistency/06-saga-compensation.md).
