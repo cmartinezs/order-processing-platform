@@ -1,0 +1,367 @@
+openapi: 3.1.0
+info:
+  title: Order API
+  version: 1.0.0
+  description: >-
+    Proposed public REST contract. Orders are durably accepted before asynchronous
+    inventory reservation, payment and inventory commitment. CONFIRMED requires
+    both successful payment and committed inventory.
+servers:
+  - url: https://orders.example.com
+    description: Illustrative endpoint, to be replaced per environment.
+tags:
+  - name: Orders
+paths:
+  /api/v1/orders:
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Accept an order for asynchronous processing
+      description: >-
+        The authenticated customer owns the order. The server calculates the total.
+        A successful response is returned only after the order, idempotency record
+        and Outbox are committed. Repeating the same key and semantic request
+        returns the original acceptance within the retention window. A reused key
+        with different content or a duplicate commercial reference returns 409.
+      security:
+        - oidc: [orders.write]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Stable opaque identifier for one logical creation attempt.
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+            pattern: '^[A-Za-z0-9._~-]+$'
+          example: 834b80a3-d117-4b9b-a628-61d070926234
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+            example:
+              clientOrderReference: CHECKOUT-20261215-0001
+              items:
+                - sku: PRODUCT-001
+                  quantity: 2
+              currency: CLP
+              paymentMethodRef: pm_example_001
+      responses:
+        '202':
+          description: Order durably accepted; not yet commercially confirmed.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+              description: URI for querying the accepted order.
+              example: /api/v1/orders/0195b5e0-0001-7000-8000-000000000001
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderAcceptance'
+              example:
+                orderId: 0195b5e0-0001-7000-8000-000000000001
+                clientOrderReference: CHECKOUT-20261215-0001
+                status: PENDING_INVENTORY
+                total:
+                  amountMinor: 49980
+                  currency: CLP
+                createdAt: '2026-12-15T16:00:00Z'
+          links:
+            GetAcceptedOrder:
+              operationId: getOrder
+              parameters:
+                orderId: '$response.body#/orderId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableOrder'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/orders/{orderId}:
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      summary: Query the current locally known status of an order
+      description: Returns only orders belonging to the authenticated customer.
+      security:
+        - oidc: [orders.read]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current order representation, eventually consistent with other contexts.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderView'
+              example:
+                orderId: 0195b5e0-0001-7000-8000-000000000001
+                clientOrderReference: CHECKOUT-20261215-0001
+                status: CONFIRMED
+                inventoryStatus: COMMITTED
+                paymentStatus: SUCCEEDED
+                total:
+                  amountMinor: 49980
+                  currency: CLP
+                version: 4
+                createdAt: '2026-12-15T16:00:00Z'
+                updatedAt: '2026-12-15T16:00:04Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: https://identity.example.com/.well-known/openid-configuration
+      description: Illustrative discovery URL; only authorized access tokens are accepted.
+  schemas:
+    CreateOrderRequest:
+      type: object
+      required: [clientOrderReference, items, currency, paymentMethodRef]
+      properties:
+        clientOrderReference:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '\S'
+          description: Stable unique business reference within one customer.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OrderItemRequest'
+          description: Each SKU must appear only once; checked by domain validation.
+        currency:
+          $ref: '#/components/schemas/Currency'
+        paymentMethodRef:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '\S'
+          writeOnly: true
+          description: Durable provider reference; never a card number or authentication credential.
+    OrderItemRequest:
+      type: object
+      required: [sku, quantity]
+      properties:
+        sku:
+          type: string
+          pattern: '^[A-Z0-9_-]{1,64}$'
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 1000
+    Currency:
+      type: string
+      enum: [CLP, USD]
+      description: Illustrative supported currencies.
+    Money:
+      type: object
+      required: [amountMinor, currency]
+      properties:
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: Integer in currency minor units, bounded for exact JSON interoperability.
+        currency:
+          $ref: '#/components/schemas/Currency'
+    OrderAcceptance:
+      type: object
+      required: [orderId, clientOrderReference, status, total, createdAt]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        clientOrderReference:
+          type: string
+        status:
+          type: string
+          const: PENDING_INVENTORY
+        total:
+          $ref: '#/components/schemas/Money'
+        createdAt:
+          type: string
+          format: date-time
+    OrderView:
+      type: object
+      required: [orderId, clientOrderReference, status, inventoryStatus, paymentStatus, total, version, createdAt, updatedAt]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        clientOrderReference:
+          type: string
+        status:
+          type: string
+          description: >-
+            Known states include PENDING_INVENTORY, PENDING_PAYMENT, PAYMENT_UNKNOWN,
+            PENDING_STOCK_COMMIT, CONFIRMED, COMPENSATING, CANCELLED and MANUAL_REVIEW.
+            Consumers must not interpret an unknown state as success or rejection.
+        inventoryStatus:
+          type: string
+          description: Known values include PENDING, RESERVED, REJECTED, COMMITTED, RELEASED.
+        paymentStatus:
+          type: string
+          description: Known values include NOT_STARTED, PENDING, UNKNOWN, SUCCEEDED, FAILED, REFUNDED.
+        total:
+          $ref: '#/components/schemas/Money'
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+        traceId:
+          type: string
+  responses:
+    BadRequest:
+      description: Malformed request or invalid required header.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid access token.
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Insufficient scope or permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Order does not exist or is not visible to the authenticated customer.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Idempotency key conflict or duplicate business reference.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem:order:idempotency-conflict
+            title: Idempotency conflict
+            status: 409
+            code: IDEMPOTENCY_CONFLICT
+    UnprocessableOrder:
+      description: Well-formed request violates input value constraints or business rules.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem:order:invalid-quantity
+            title: Invalid order request
+            status: 422
+            detail: One or more items violate order rules.
+            instance: /api/v1/orders
+            code: INVALID_QUANTITY
+            traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+    TooManyRequests:
+      description: Request rate exceeds the allowed capacity.
+      headers:
+        Retry-After:
+          schema:
+            type: string
+          description: Delay in seconds or HTTP date, when available.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: Unexpected server error; the client may retry with the same idempotency key.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: Temporary service unavailability; preserve the idempotency key on retry.
+      headers:
+        Retry-After:
+          schema:
+            type: string
+          description: Delay in seconds or HTTP date, when available.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
