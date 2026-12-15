@@ -1,0 +1,132 @@
+# Portal de documentación técnica. Las fuentes permanecen en README.md, docs/ y contracts/.
+site_name: Order Processing Platform
+site_description: Propuesta técnica de arquitectura | Java 21, Spring Boot y Google Cloud
+site_url: https://cmartinezs.github.io/order-processing-platform/
+repo_url: https://github.com/cmartinezs/order-processing-platform
+repo_name: cmartinezs/order-processing-platform
+edit_uri: ""
+docs_dir: .pages-build/source
+site_dir: .pages-build/site
+strict: true
+use_directory_urls: true
+theme:
+  name: material
+  language: es
+  font: false
+  icon:
+    logo: material/cloud-outline
+    repo: fontawesome/brands/github
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - navigation.tracking
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: custom
+      accent: teal
+      toggle:
+        icon: material/weather-night
+        name: Activar modo oscuro
+    - scheme: slate
+      primary: custom
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Activar modo claro
+plugins:
+  - search:
+      lang: es
+markdown_extensions:
+  - admonition
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+extra_css:
+  - assets/portal.css
+extra:
+  generator: false
+nav:
+- Inicio: README.md
+- 01 · Arquitectura:
+  - Resumen: docs/01-architecture/README.md
+  - 1.1 · Descomposición de servicios: docs/01-architecture/01-service-decomposition.md
+  - 1.2 · DDD y bounded contexts: docs/01-architecture/02-ddd-bounded-contexts.md
+  - 1.3 · Arquitectura hexagonal: docs/01-architecture/03-hexagonal-architecture.md
+  - 1.4 · Comunicación entre servicios: docs/01-architecture/04-service-communication.md
+  - 1.5 · Componentes GCP: docs/01-architecture/05-gcp-components.md
+  - 1.6 · Cloud Run frente a GKE: docs/01-architecture/06-cloud-run-vs-gke.md
+  - 1.7 · Diagrama C4: docs/01-architecture/07-c4-diagram.md
+- 02 · APIs y contratos:
+  - Resumen: docs/02-api-design/README.md
+  - 2.1 · Endpoints y contratos: docs/02-api-design/01-rest-endpoints-contracts.md
+  - 2.2 · Validaciones y errores: docs/02-api-design/02-business-validation-errors.md
+  - 2.3 · Versionado: docs/02-api-design/03-api-versioning.md
+  - 2.4 · OAuth2 y OIDC: docs/02-api-design/04-oauth2-oidc.md
+  - 2.5 · OpenAPI: docs/02-api-design/05-openapi.md
+  - 2.6 · Idempotencia de solicitudes: docs/02-api-design/06-request-idempotency.md
+  - 2.7 · Compatibilidad: docs/02-api-design/07-consumer-compatibility.md
+- 03 · Consistencia y resiliencia:
+  - Resumen: docs/03-distributed-consistency/README.md
+  - 3.1 · Transactional Outbox: docs/03-distributed-consistency/01-transactional-outbox.md
+  - 3.2 · Pub/Sub y suscripciones: docs/03-distributed-consistency/02-pubsub-subscriptions.md
+  - 3.3 · Idempotencia de consumidores: docs/03-distributed-consistency/03-consumer-idempotency.md
+  - 3.4 · Entrega at-least-once: docs/03-distributed-consistency/04-at-least-once.md
+  - 3.5 · DLQ y reprocesamiento: docs/03-distributed-consistency/05-dead-letter-reprocessing.md
+  - 3.6 · Saga y compensaciones: docs/03-distributed-consistency/06-saga-compensation.md
+  - 3.7 · Resilience4j: docs/03-distributed-consistency/07-resilience4j.md
+  - 3.8 · Estados y trazabilidad: docs/03-distributed-consistency/08-order-states-traceability.md
+  - 3.9 · Flujo de procesamiento: docs/03-distributed-consistency/09-order-processing-flow.md
+- 04 · Persistencia y pruebas:
+  - Resumen: docs/04-persistence-concurrency-testing/README.md
+  - 4.1 · JPA y PostgreSQL: docs/04-persistence-concurrency-testing/01-jpa-postgresql.md
+  - 4.2 · Transacciones y consistencia: docs/04-persistence-concurrency-testing/02-transactions-consistency.md
+  - 4.3 · HikariCP y conexiones: docs/04-persistence-concurrency-testing/03-hikaricp-connections.md
+  - 4.4 · Modelo de concurrencia: docs/04-persistence-concurrency-testing/04-concurrency-model.md
+  - 4.5 · Backpressure: docs/04-persistence-concurrency-testing/05-backpressure.md
+  - 4.6 · Pruebas unitarias: docs/04-persistence-concurrency-testing/06-unit-testing.md
+  - 4.7 · Pruebas de integración: docs/04-persistence-concurrency-testing/07-integration-testing.md
+  - 4.8 · Contract testing: docs/04-persistence-concurrency-testing/08-contract-testing.md
+  - 4.9 · Escenarios críticos: docs/04-persistence-concurrency-testing/09-critical-test-scenarios.md
+- 05 · Seguridad y GCP:
+  - Resumen: docs/05-security-deployment-observability/README.md
+  - 5.1 · IAM: docs/05-security-deployment-observability/01-iam-authentication-authorization.md
+  - 5.2 · Identidades federadas: docs/05-security-deployment-observability/02-service-accounts-federation.md
+  - 5.3 · Eliminación de claves JSON: docs/05-security-deployment-observability/03-json-key-elimination.md
+  - 5.4 · Secret Manager: docs/05-security-deployment-observability/04-secret-manager.md
+  - 5.5 · Conectividad privada: docs/05-security-deployment-observability/05-private-connectivity.md
+  - 5.6 · Docker multi-stage: docs/05-security-deployment-observability/06-docker-multi-stage.md
+  - 5.7 · CI/CD con WIF: docs/05-security-deployment-observability/07-cicd-wif.md
+  - 5.8 · Artifact Registry: docs/05-security-deployment-observability/08-artifact-registry.md
+  - 5.9 · Observabilidad: docs/05-security-deployment-observability/09-observability.md
+  - 5.10 · SLI y SLO: docs/05-security-deployment-observability/10-slos.md
+- 06 · Decisiones y operación:
+  - Resumen: docs/06-architecture-decisions-operations/README.md
+  - 6.1 · Diagramas C4 y UML: docs/06-architecture-decisions-operations/01-c4-uml-diagrams.md
+  - 6.2 · Registro de ADRs: docs/06-architecture-decisions-operations/02-architecture-decision-records.md
+  - 6.3 · Despliegue y rollback: docs/06-architecture-decisions-operations/03-deployment-rollback.md
+  - 6.4 · Gestión de incidentes: docs/06-architecture-decisions-operations/04-incident-management.md
+  - 6.5 · Riesgos y deuda técnica: docs/06-architecture-decisions-operations/05-risks-technical-debt.md
+  - ADRs:
+    - ADR 001-cloud-run: docs/06-architecture-decisions-operations/adr/ADR-001-cloud-run.md
+    - ADR 002-distributed-consistency: docs/06-architecture-decisions-operations/adr/ADR-002-distributed-consistency.md
+    - ADR 003-persistence-concurrency: docs/06-architecture-decisions-operations/adr/ADR-003-persistence-concurrency.md
+    - ADR 004-workload-identity: docs/06-architecture-decisions-operations/adr/ADR-004-workload-identity.md
+- Contratos:
+  - OpenAPI · REST: contracts/openapi/index.md
+  - AsyncAPI · eventos: contracts/asyncapi/index.md
