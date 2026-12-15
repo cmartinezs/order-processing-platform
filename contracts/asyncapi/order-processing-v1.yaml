@@ -1,0 +1,689 @@
+asyncapi: 3.0.0
+info:
+  title: Order processing integration contracts
+  version: 1.0.0
+  description: Contract from the Order Worker perspective. Cloud Run workers publish through durable Outbox
+    and receive through authenticated Pub/Sub push subscriptions. Addresses are logical topic names. Transport
+    configuration, IAM, DLQ and push envelopes are infrastructure concerns.
+defaultContentType: application/json
+channels:
+  inventory_commands_v1:
+    address: inventory.commands.v1
+    messages:
+      ReserveInventory:
+        $ref: '#/components/messages/ReserveInventory'
+      CommitInventory:
+        $ref: '#/components/messages/CommitInventory'
+      ReleaseInventory:
+        $ref: '#/components/messages/ReleaseInventory'
+  inventory_events_v1:
+    address: inventory.events.v1
+    messages:
+      InventoryReserved:
+        $ref: '#/components/messages/InventoryReserved'
+      InventoryRejected:
+        $ref: '#/components/messages/InventoryRejected'
+      InventoryCommitted:
+        $ref: '#/components/messages/InventoryCommitted'
+      InventoryCommitFailed:
+        $ref: '#/components/messages/InventoryCommitFailed'
+      InventoryReleased:
+        $ref: '#/components/messages/InventoryReleased'
+  payments_commands_v1:
+    address: payments.commands.v1
+    messages:
+      ProcessPayment:
+        $ref: '#/components/messages/ProcessPayment'
+      RefundPayment:
+        $ref: '#/components/messages/RefundPayment'
+  payments_events_v1:
+    address: payments.events.v1
+    messages:
+      PaymentSucceeded:
+        $ref: '#/components/messages/PaymentSucceeded'
+      PaymentFailed:
+        $ref: '#/components/messages/PaymentFailed'
+      PaymentPending:
+        $ref: '#/components/messages/PaymentPending'
+      PaymentRefunded:
+        $ref: '#/components/messages/PaymentRefunded'
+  orders_events_v1:
+    address: orders.events.v1
+    messages:
+      OrderCreated:
+        $ref: '#/components/messages/OrderCreated'
+      OrderConfirmed:
+        $ref: '#/components/messages/OrderConfirmed'
+      OrderCancelled:
+        $ref: '#/components/messages/OrderCancelled'
+      OrderStatusChanged:
+        $ref: '#/components/messages/OrderStatusChanged'
+operations:
+  send_inventory_commands_v1:
+    action: send
+    channel:
+      $ref: '#/channels/inventory_commands_v1'
+    messages:
+    - $ref: '#/channels/inventory_commands_v1/messages/ReserveInventory'
+    - $ref: '#/channels/inventory_commands_v1/messages/CommitInventory'
+    - $ref: '#/channels/inventory_commands_v1/messages/ReleaseInventory'
+  receive_inventory_events_v1:
+    action: receive
+    channel:
+      $ref: '#/channels/inventory_events_v1'
+    messages:
+    - $ref: '#/channels/inventory_events_v1/messages/InventoryReserved'
+    - $ref: '#/channels/inventory_events_v1/messages/InventoryRejected'
+    - $ref: '#/channels/inventory_events_v1/messages/InventoryCommitted'
+    - $ref: '#/channels/inventory_events_v1/messages/InventoryCommitFailed'
+    - $ref: '#/channels/inventory_events_v1/messages/InventoryReleased'
+  send_payments_commands_v1:
+    action: send
+    channel:
+      $ref: '#/channels/payments_commands_v1'
+    messages:
+    - $ref: '#/channels/payments_commands_v1/messages/ProcessPayment'
+    - $ref: '#/channels/payments_commands_v1/messages/RefundPayment'
+  receive_payments_events_v1:
+    action: receive
+    channel:
+      $ref: '#/channels/payments_events_v1'
+    messages:
+    - $ref: '#/channels/payments_events_v1/messages/PaymentSucceeded'
+    - $ref: '#/channels/payments_events_v1/messages/PaymentFailed'
+    - $ref: '#/channels/payments_events_v1/messages/PaymentPending'
+    - $ref: '#/channels/payments_events_v1/messages/PaymentRefunded'
+  send_orders_events_v1:
+    action: send
+    channel:
+      $ref: '#/channels/orders_events_v1'
+    messages:
+    - $ref: '#/channels/orders_events_v1/messages/OrderCreated'
+    - $ref: '#/channels/orders_events_v1/messages/OrderConfirmed'
+    - $ref: '#/channels/orders_events_v1/messages/OrderCancelled'
+    - $ref: '#/channels/orders_events_v1/messages/OrderStatusChanged'
+components:
+  messages:
+    ReserveInventory:
+      name: ReserveInventory
+      title: ReserveInventory
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/ReserveInventory'
+    CommitInventory:
+      name: CommitInventory
+      title: CommitInventory
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/CommitInventory'
+    ReleaseInventory:
+      name: ReleaseInventory
+      title: ReleaseInventory
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/ReleaseInventory'
+    InventoryReserved:
+      name: InventoryReserved
+      title: InventoryReserved
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/InventoryReserved'
+    InventoryRejected:
+      name: InventoryRejected
+      title: InventoryRejected
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/InventoryRejected'
+    InventoryCommitted:
+      name: InventoryCommitted
+      title: InventoryCommitted
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/InventoryCommitted'
+    InventoryCommitFailed:
+      name: InventoryCommitFailed
+      title: InventoryCommitFailed
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/InventoryCommitFailed'
+    InventoryReleased:
+      name: InventoryReleased
+      title: InventoryReleased
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/InventoryReleased'
+    ProcessPayment:
+      name: ProcessPayment
+      title: ProcessPayment
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/ProcessPayment'
+    RefundPayment:
+      name: RefundPayment
+      title: RefundPayment
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/RefundPayment'
+    PaymentSucceeded:
+      name: PaymentSucceeded
+      title: PaymentSucceeded
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/PaymentSucceeded'
+    PaymentFailed:
+      name: PaymentFailed
+      title: PaymentFailed
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/PaymentFailed'
+    PaymentPending:
+      name: PaymentPending
+      title: PaymentPending
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/PaymentPending'
+    PaymentRefunded:
+      name: PaymentRefunded
+      title: PaymentRefunded
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/PaymentRefunded'
+    OrderCreated:
+      name: OrderCreated
+      title: OrderCreated
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/OrderCreated'
+    OrderConfirmed:
+      name: OrderConfirmed
+      title: OrderConfirmed
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/OrderConfirmed'
+    OrderCancelled:
+      name: OrderCancelled
+      title: OrderCancelled
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/OrderCancelled'
+    OrderStatusChanged:
+      name: OrderStatusChanged
+      title: OrderStatusChanged
+      correlationId:
+        location: $message.payload#/correlationId
+      payload:
+        $ref: '#/components/schemas/OrderStatusChanged'
+  schemas:
+    Envelope:
+      type: object
+      required:
+      - eventId
+      - messageType
+      - schemaVersion
+      - source
+      - aggregateId
+      - aggregateVersion
+      - orderId
+      - correlationId
+      - operationId
+      - occurredAt
+      - data
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        messageType:
+          type: string
+          minLength: 1
+        schemaVersion:
+          type: integer
+          const: 1
+        source:
+          type: string
+          enum:
+          - order
+          - inventory
+          - payment
+        aggregateId:
+          type: string
+          format: uuid
+        aggregateVersion:
+          type: integer
+          minimum: 1
+        orderId:
+          type: string
+          format: uuid
+        correlationId:
+          type: string
+          format: uuid
+        causationId:
+          type: string
+          format: uuid
+        operationId:
+          type: string
+          minLength: 1
+        occurredAt:
+          type: string
+          format: date-time
+        data:
+          type: object
+    ReserveInventory:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: ReserveInventory
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - items
+            properties:
+              items:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required:
+                  - sku
+                  - quantity
+                  properties:
+                    sku:
+                      type: string
+                      minLength: 1
+                    quantity:
+                      type: integer
+                      minimum: 1
+    CommitInventory:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: CommitInventory
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - reservationId
+            properties:
+              reservationId:
+                type: string
+                format: uuid
+    ReleaseInventory:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: ReleaseInventory
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - reservationId
+            properties:
+              reservationId:
+                type: string
+                format: uuid
+    InventoryReserved:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: InventoryReserved
+          source:
+            const: inventory
+          data:
+            type: object
+            required:
+            - reservationId
+            properties:
+              reservationId:
+                type: string
+                format: uuid
+    InventoryRejected:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: InventoryRejected
+          source:
+            const: inventory
+          data:
+            type: object
+            required:
+            - reasonCode
+            properties:
+              reasonCode:
+                type: string
+                minLength: 1
+    InventoryCommitted:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: InventoryCommitted
+          source:
+            const: inventory
+          data:
+            type: object
+            required:
+            - reservationId
+            properties:
+              reservationId:
+                type: string
+                format: uuid
+    InventoryCommitFailed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: InventoryCommitFailed
+          source:
+            const: inventory
+          data:
+            type: object
+            required:
+            - reservationId
+            - reasonCode
+            properties:
+              reservationId:
+                type: string
+                format: uuid
+              reasonCode:
+                type: string
+                minLength: 1
+    InventoryReleased:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: InventoryReleased
+          source:
+            const: inventory
+          data:
+            type: object
+            required:
+            - reservationId
+            properties:
+              reservationId:
+                type: string
+                format: uuid
+    ProcessPayment:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: ProcessPayment
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - amountMinor
+            - currency
+            - paymentMethodRef
+            properties:
+              amountMinor:
+                type: integer
+                minimum: 1
+                maximum: 9223372036854775807
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+              paymentMethodRef:
+                type: string
+                minLength: 1
+    RefundPayment:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: RefundPayment
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - paymentId
+            - amountMinor
+            - currency
+            properties:
+              paymentId:
+                type: string
+                format: uuid
+              amountMinor:
+                type: integer
+                minimum: 1
+                maximum: 9223372036854775807
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+    PaymentSucceeded:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: PaymentSucceeded
+          source:
+            const: payment
+          data:
+            type: object
+            required:
+            - paymentId
+            - amountMinor
+            - currency
+            properties:
+              paymentId:
+                type: string
+                format: uuid
+              amountMinor:
+                type: integer
+                minimum: 1
+                maximum: 9223372036854775807
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+    PaymentFailed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: PaymentFailed
+          source:
+            const: payment
+          data:
+            type: object
+            required:
+            - paymentId
+            - reasonCode
+            properties:
+              paymentId:
+                type: string
+                format: uuid
+              reasonCode:
+                type: string
+                minLength: 1
+    PaymentPending:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: PaymentPending
+          source:
+            const: payment
+          data:
+            type: object
+            required:
+            - paymentId
+            - reasonCode
+            properties:
+              paymentId:
+                type: string
+                format: uuid
+              reasonCode:
+                type: string
+                minLength: 1
+    PaymentRefunded:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: PaymentRefunded
+          source:
+            const: payment
+          data:
+            type: object
+            required:
+            - paymentId
+            - amountMinor
+            - currency
+            properties:
+              paymentId:
+                type: string
+                format: uuid
+              amountMinor:
+                type: integer
+                minimum: 1
+                maximum: 9223372036854775807
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+    OrderCreated:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: OrderCreated
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - status
+            - total
+            properties:
+              status:
+                const: PENDING_INVENTORY
+              total:
+                type: object
+                required:
+                - amountMinor
+                - currency
+                properties:
+                  amountMinor:
+                    type: integer
+                    minimum: 1
+                    maximum: 9223372036854775807
+                  currency:
+                    type: string
+                    pattern: ^[A-Z]{3}$
+    OrderConfirmed:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: OrderConfirmed
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - status
+            - total
+            properties:
+              status:
+                const: CONFIRMED
+              total:
+                type: object
+                required:
+                - amountMinor
+                - currency
+                properties:
+                  amountMinor:
+                    type: integer
+                    minimum: 1
+                    maximum: 9223372036854775807
+                  currency:
+                    type: string
+                    pattern: ^[A-Z]{3}$
+    OrderCancelled:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: OrderCancelled
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - status
+            - reasonCode
+            properties:
+              status:
+                const: CANCELLED
+              reasonCode:
+                type: string
+                minLength: 1
+    OrderStatusChanged:
+      allOf:
+      - $ref: '#/components/schemas/Envelope'
+      - type: object
+        properties:
+          messageType:
+            const: OrderStatusChanged
+          source:
+            const: order
+          data:
+            type: object
+            required:
+            - previousStatus
+            - newStatus
+            - reasonCode
+            properties:
+              previousStatus:
+                type: string
+                minLength: 1
+              newStatus:
+                type: string
+                minLength: 1
+              reasonCode:
+                type: string
+                minLength: 1
