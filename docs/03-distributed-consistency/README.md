@@ -40,3 +40,137 @@ Mantengo los [contratos de comunicación](../01-architecture/04-service-communic
 - [Contrato AsyncAPI de comandos y eventos v1](../../contracts/asyncapi/order-processing-v1.yaml).
 
 Los ejemplos de Java y SQL son propuestas de implementación. No representan pruebas ejecutadas ni una plataforma desplegada.
+
+## Modelo de confiabilidad distribuida
+
+### Publicación y consumo recuperables
+
+```mermaid
+sequenceDiagram
+    participant A as Order API
+    participant D as Orders DB
+    participant W as Order Worker
+    participant B as Pub/Sub
+    A->>D: BEGIN
+    A->>D: Orden + idempotencia + Outbox
+    A->>D: COMMIT
+    D-->>A: Confirmación
+    Note over A: Responde 202
+    W->>D: Reclamar lote y confirmar lease
+    W->>B: Publicar evento con ID estable
+    B-->>W: Confirmación del broker
+    W->>D: Marcar PUBLISHED si conserva el lease
+```
+
+El commit de la transacción local incluye la orden o transición y su Outbox. El publicador reclama lotes con `FOR UPDATE SKIP LOCKED`, leases y un token de reclamación; publica fuera de la transacción y marca el resultado después de la confirmación del broker. Una caída tras publicar puede generar una nueva publicación del mismo evento. No se promete entrega exactamente una vez.
+
+Los consumidores registran Inbox, efectos locales y mensajes de respuesta en una sola transacción. El ACK de Pub/Sub ocurre después del commit. La identidad estable del evento evita reentregas duplicadas y la identidad de operación comercial evita duplicados aunque lleguen mensajes distintos. Las reservas se protegen adicionalmente mediante restricciones únicas y actualizaciones atómicas de inventario.
+
+### Topología de eventos y recuperación
+
+```mermaid
+flowchart LR
+    O[Order Worker] --> IC[inventory.commands.v1]
+    IC --> I[Inventory]
+    I --> IE[inventory.events.v1]
+    IE --> O
+    O --> PC[payments.commands.v1]
+    PC --> P[Payment]
+    P --> PE[payments.events.v1]
+    PE --> O
+    O --> OE[orders.events.v1]
+    OE --> N[Notification]
+    OE -. futuro .-> A[Analytics]
+```
+
+Las suscripciones push autenticadas se configuran independientemente. Las garantías at-least-once obligan a tolerar duplicados; la modalidad exactly-once de Pub/Sub para pull no elimina la necesidad de idempotencia de negocio. No se presupone orden global entre topics. La Saga verifica la operación esperada y la transición válida.
+
+```mermaid
+flowchart TD
+    A[Suscripción de negocio] --> B[Consumidor]
+    B --> C{Resultado}
+    C -->|Commit o duplicado| D[ACK]
+    C -->|Fallo técnico| E[Redelivery y backoff]
+    E -->|Intentos disponibles| A
+    E -->|Límite aproximado| F[Dead-letter topic]
+    F --> G[Diagnóstico y autorización]
+    G --> H{Reprocesar mismo evento?}
+    H -->|Sí| I[Replay dirigido e idempotente]
+    I --> B
+    H -->|No| J[Corrección o compensación explícita]
+```
+
+El replay conserva la identidad original, se realiza después de diagnosticar y corregir el problema y queda auditado. No se elimina Inbox para forzar una ejecución. Una corrección comercial requiere una nueva operación autorizada.
+
+### Ciclo de vida y Saga
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING_INVENTORY
+    PENDING_INVENTORY --> PENDING_PAYMENT: InventoryReserved
+    PENDING_INVENTORY --> CANCELLED: InventoryRejected
+    PENDING_PAYMENT --> PAYMENT_UNKNOWN: PaymentPending
+    PENDING_PAYMENT --> PENDING_STOCK_COMMIT: PaymentSucceeded
+    PAYMENT_UNKNOWN --> PENDING_STOCK_COMMIT: Pago confirmado
+    PENDING_PAYMENT --> COMPENSATING: PaymentFailed definitivo
+    PAYMENT_UNKNOWN --> COMPENSATING: No existe cobro confirmado y se resuelve incertidumbre
+    PENDING_STOCK_COMMIT --> CONFIRMED: InventoryCommitted
+    PENDING_STOCK_COMMIT --> COMPENSATING: Commit imposible y estado reconciliado
+    COMPENSATING --> CANCELLED: Compensaciones completas
+    PAYMENT_UNKNOWN --> MANUAL_REVIEW: Deadline excedido
+    COMPENSATING --> MANUAL_REVIEW: Compensación no resuelta
+    PENDING_INVENTORY --> MANUAL_REVIEW: Deadline excedido
+    PENDING_PAYMENT --> MANUAL_REVIEW: Deadline excedido
+    PENDING_STOCK_COMMIT --> MANUAL_REVIEW: Resultado incierto
+    MANUAL_REVIEW --> PENDING_STOCK_COMMIT: Pago confirmado y reserva válida
+    MANUAL_REVIEW --> PENDING_PAYMENT: Reserva confirmada sin pago iniciado
+    MANUAL_REVIEW --> CONFIRMED: Pago e inventario comprometidos
+    MANUAL_REVIEW --> COMPENSATING: Compensación autorizada
+    MANUAL_REVIEW --> CANCELLED: Sin efectos pendientes comprobados
+    CONFIRMED --> [*]
+    CANCELLED --> [*]
+```
+
+La confirmación comercial exige dos evidencias: pago exitoso e inventario comprometido. Se persiste el paso actual, operación esperada, deadline, historial y compensaciones. Las transiciones y mensajes de salida se confirman juntos.
+
+| Situación | Respuesta de la Saga |
+| --- | --- |
+| Inventario insuficiente | Cancelar sin cobrar |
+| Pago rechazado definitivamente | Liberar reserva y esperar confirmación antes de cancelar |
+| Pago de resultado desconocido | Mantener reserva, reconciliar con la misma identidad y escalar si vence el deadline |
+| Pago exitoso, compromiso de inventario imposible | Reconciliar; reembolsar y liberar o compensar el inventario según efectos comprobados |
+| Notificación fallida | Recuperar independientemente; no revertir la orden |
+
+```mermaid
+sequenceDiagram
+    participant W as Payment Worker
+    participant D as Payments DB
+    participant X as Proveedor
+    W->>D: Reclamar intención PENDING y marcar IN_FLIGHT
+    D-->>W: Commit
+    W->>X: Cobrar con clave idempotente K
+    alt Respuesta definitiva
+        X-->>W: Resultado confirmado
+        W->>D: Resultado + Outbox, TX local
+    else Timeout o caída
+        Note over W,D: Intención durable, resultado incierto
+        W->>D: UNKNOWN si conserva el lease
+        W->>X: Consultar resultado de K
+        X-->>W: Estado conocido o pendiente
+        W->>D: Actualizar resultado y Outbox
+    end
+```
+
+La llamada financiera ocurre fuera de una transacción SQL. El timeout no prueba ausencia de cobro. La intención durable, clave idempotente y consulta del proveedor permiten recuperar la operación sin un segundo cobro ciego. Los reembolsos también son operaciones durables e idempotentes.
+
+### Resiliencia y diagnóstico
+
+| Patrón | Aplicación |
+| --- | --- |
+| Circuit Breaker | Aislar una dependencia degradada sin convertir fallos técnicos en rechazos comerciales |
+| Retry con backoff exponencial y jitter | Reintentar solo fallos transitorios seguros, con presupuesto acotado |
+| Bulkhead | Limitar concurrencia por dependencia |
+| Timeouts | Limitar conexión y respuesta; no asumir que cancelar un Future cancela un cobro |
+| Correlación | `orderId`, `eventId`, `operationId`, `causationId` y contexto de traza |
+
+Los reintentos de broker, cliente HTTP y Saga se coordinan para evitar amplificación. Las operaciones pendientes y compensaciones vencidas deben quedar visibles mediante métricas, alertas e historial durable.

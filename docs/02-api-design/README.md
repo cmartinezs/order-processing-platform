@@ -31,3 +31,88 @@ El contrato se especifica en OpenAPI, utiliza OAuth2 Resource Server para valida
 - [Contrato OpenAPI 3.1 — Order API v1](../../contracts/openapi/order-api-v1.yaml).
 
 Los fragmentos Java, SQL y configuración son propuestas de implementación, no una aplicación desplegada o ejecutada.
+
+## Diseño de la interfaz pública
+
+| Método y recurso | Permiso | Resultado |
+| --- | --- | --- |
+| `POST /api/v1/orders` | `orders.write` | `202 Accepted` después del commit local; cabecera `Location` |
+| `GET /api/v1/orders/{orderId}` | `orders.read` | `200 OK` con el estado local de una orden propia |
+
+### Ejemplo de creación y consulta
+
+Solicitud representativa:
+
+```json
+{
+  "clientOrderReference": "CHECKOUT-20261215-0001",
+  "items": [
+    { "sku": "PRODUCT-001", "quantity": 2 }
+  ],
+  "currency": "CLP",
+  "paymentMethodRef": "pm_example_001"
+}
+```
+
+Respuesta de aceptación:
+
+```json
+{
+  "orderId": "0195b5e0-0001-7000-8000-000000000001",
+  "clientOrderReference": "CHECKOUT-20261215-0001",
+  "status": "PENDING_INVENTORY",
+  "total": { "amountMinor": 49980, "currency": "CLP" },
+  "createdAt": "2026-12-15T16:00:00Z"
+}
+```
+
+El cliente no determina el propietario ni los precios. El servicio deriva el propietario del access token y conserva un snapshot comercial. Los importes se expresan en unidades menores de la moneda. `202` indica aceptación durable, no éxito comercial. La consulta puede devolver `CONFIRMED` solo cuando existe pago exitoso e inventario `COMMITTED`.
+
+```mermaid
+sequenceDiagram
+    actor C as Cliente
+    participant A as Order API
+    participant D as Orders DB
+    participant W as Order Worker
+    C->>A: POST /api/v1/orders + Idempotency-Key
+    A->>D: Persistir orden, clave y Outbox
+    D-->>A: Commit
+    A-->>C: 202 + Location
+    W->>D: Recuperar Outbox y coordinar Saga
+    Note over W: Reserva, pago, compromiso de inventario
+    C->>A: GET /api/v1/orders/id
+    A->>D: Consultar orden por propietario
+    D-->>A: Estado local
+    A-->>C: 200 + estado
+```
+
+### Validación, seguridad y errores
+
+| Nivel | Control |
+| --- | --- |
+| Transporte | JSON, tipos, tamaños y Bean Validation |
+| Aplicación | Identidad, scopes, propietario y límites de consumo |
+| Dominio | Cantidades, moneda, reglas comerciales y transiciones válidas |
+
+Los errores usan Problem Details (RFC 9457): `400` para solicitudes malformadas, `401` para autenticación inválida, `403` para permisos insuficientes, `404` para recursos inexistentes o ajenos, `409` para conflictos de idempotencia, `422` para reglas de negocio, `429` para límites y `503` para indisponibilidad. Un rechazo posterior del pago se refleja en el estado de la orden, no en un error retroactivo del POST.
+
+### Idempotencia y evolución de contratos
+
+```mermaid
+sequenceDiagram
+    participant A as Solicitud A
+    participant B as Solicitud B
+    participant D as PostgreSQL
+    A->>D: INSERT clave K
+    B->>D: INSERT clave K (espera)
+    A->>D: Orden + Outbox + respuesta
+    A->>D: COMMIT
+    D-->>A: Commit confirmado
+    D-->>B: Conflicto, cero filas
+    B->>D: SELECT registro confirmado
+    D-->>B: Misma respuesta y orderId
+```
+
+La clave de idempotencia se acota al cliente y operación; el hash permite distinguir un replay válido de una reutilización incompatible. La referencia comercial `clientOrderReference` protege además la unicidad de negocio más allá de la retención de claves. Ambas se respaldan con restricciones de base de datos y transacciones locales.
+
+OpenAPI 3.1 es la fuente contractual para la API. Se utiliza versionado por ruta para cambios incompatibles, cambios aditivos dentro de una versión, pruebas de contratos y verificación de breaking changes en CI. Los consumidores deben tolerar campos desconocidos y se debe evaluar la evolución de enumeraciones. Spring Security valida firma, issuer, audiencia, vigencia y scopes de access tokens; la autorización por propietario permanece en el caso de uso.
