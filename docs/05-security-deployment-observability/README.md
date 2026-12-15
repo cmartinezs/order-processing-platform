@@ -4,7 +4,14 @@
 
 ## Resumen
 
-Identidades, secretos, conectividad, entrega continua y monitoreo de la plataforma.
+La operación se basa en Cloud Run, Cloud SQL privado, Pub/Sub autenticado e identidades administradas por despliegue. Se elimina el uso de claves JSON persistentes, se aplica mínimo privilegio y se establece una cadena de entrega reproducible por digest, con pruebas y promoción controlada. La observabilidad relaciona solicitudes HTTP, eventos, estados de Saga y operaciones externas mediante logs estructurados, métricas y trazas.
+
+## Supuestos y decisiones
+
+- Se mantiene la arquitectura de [actividad 1](../01-architecture/README.md), con balanceador HTTPS externo, Order API y workers internos separados.
+- Cloud Build es la opción nativa inicial; GitHub Actions con WIF es una alternativa equivalente, ilustrada en esta actividad. No se requieren ambos pipelines.
+- Los ejemplos de configuración son propuestas; no se ha aprovisionado infraestructura ni ejecutado despliegues.
+- Los umbrales, región, capacidad y objetivos de servicio deben validarse con carga y requisitos comerciales reales.
 
 ## Índice
 
